@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Lampka</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
+    font-family: -apple-system, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #swiatlo { position: fixed; inset: 0; transition: background-color .25s; }
+  #panel { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
+    transform: translateX(-50%); width: min(92vw, 420px); padding: 16px 18px;
+    background: rgba(20,20,20,.72); border-radius: 18px; color: #ddd;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: opacity .3s; }
+  #panel.ukryty { opacity: 0; pointer-events: none; }
+  .kolory { display: flex; gap: 10px; margin-bottom: 14px; }
+  .kolory button { flex: 1; height: 52px; border-radius: 12px; border: 2px solid transparent;
+    font-size: 16px; font-weight: 600; color: #000; cursor: pointer; }
+  .kolory button.wybrany { border-color: #fff; }
+  #czerwony { background: #ff1a00; }
+  #zolty { background: #ffb000; }
+  label { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+  input[type=range] { flex: 1; height: 36px; accent-color: #ff6a00; }
+  #wartosc { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+  .podpowiedz { margin-top: 10px; font-size: 12px; color: #888; text-align: center; }
+</style>
+</head>
+<body>
+<div id="swiatlo"></div>
+<div id="panel">
+  <div class="kolory">
+    <button id="czerwony" data-kolor="czerwony">Czerwony</button>
+    <button id="zolty" data-kolor="zolty">Żółty</button>
+  </div>
+  <label>Natężenie
+    <input id="natezenie" type="range" min="1" max="100" step="1">
+    <span id="wartosc"></span>
+  </label>
+  <div class="podpowiedz">Dotknij światła, żeby schować lub pokazać panel</div>
+</div>
+<script>
+  const KOLORY = { czerwony: [255, 26, 0], zolty: [255, 176, 0] };
+  const stan = Object.assign({ kolor: "czerwony", natezenie: 60 },
+    JSON.parse(localStorage.getItem("lampka") || "{}"));
+  const swiatlo = document.getElementById("swiatlo");
+  const suwak = document.getElementById("natezenie");
+  const wartosc = document.getElementById("wartosc");
+  const panel = document.getElementById("panel");
+
+  function pokaz() {
+    const k = stan.natezenie / 100;
+    const [r, g, b] = KOLORY[stan.kolor].map(v => Math.round(v * k));
+    swiatlo.style.backgroundColor = `rgb(${r},${g},${b})`;
+    document.querySelector('meta[name="theme-color"]').content = `rgb(${r},${g},${b})`;
+    suwak.value = stan.natezenie;
+    wartosc.textContent = stan.natezenie + "%";
+    document.querySelectorAll(".kolory button").forEach(b =>
+      b.classList.toggle("wybrany", b.dataset.kolor === stan.kolor));
+    localStorage.setItem("lampka", JSON.stringify(stan));
+  }
+
+  document.querySelectorAll(".kolory button").forEach(b =>
+    b.addEventListener("click", () => { stan.kolor = b.dataset.kolor; pokaz(); }));
+  suwak.addEventListener("input", () => { stan.natezenie = +suwak.value; pokaz(); });
+  swiatlo.addEventListener("click", () => panel.classList.toggle("ukryty"));
+
+  // ekran nie gaśnie, dopóki lampka jest otwarta
+  let blokada = null;
+  async function nieGas() {
+    try { if ("wakeLock" in navigator) blokada = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") nieGas(); });
+  document.addEventListener("click", nieGas, { once: true });
+  nieGas();
+  pokaz();
+</script>
+</body>
+</html>
